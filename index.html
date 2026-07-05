@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>物語プロンプト ジェネレーター</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { background: #0a0a1a; color: #e2e8f0; font-family: 'Segoe UI', sans-serif; min-height: 100vh; }
+  .wheel-container { position: relative; height: 140px; overflow: hidden; border-radius: 12px; background: linear-gradient(180deg, rgba(10,10,26,0.9) 0%, transparent 30%, transparent 70%, rgba(10,10,26,0.9) 100%); }
+  .wheel-inner { transition: transform 0.05s linear; }
+  .wheel-item { height: 40px; display: flex; align-items: center; justify-content: center; font-size: 13px; padding: 0 12px; text-align: center; border-bottom: 1px solid rgba(255,255,255,0.05); }
+  .wheel-item.selected { color: #fbbf24; font-weight: bold; font-size: 14px; }
+  .wheel-highlight { position: absolute; top: 50%; left: 0; right: 0; height: 40px; transform: translateY(-50%); border-top: 1px solid rgba(251,191,36,0.3); border-bottom: 1px solid rgba(251,191,36,0.3); background: rgba(251,191,36,0.05); pointer-events: none; }
+  .spin-btn { background: #1e1b4b; border: 1px solid #4f46e5; color: #a5b4fc; padding: 4px 12px; border-radius: 6px; font-size: 11px; cursor: pointer; transition: all 0.15s; }
+  .spin-btn:hover { background: #4338ca; color: white; }
+  .spin-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .genre-btn { padding: 6px 14px; border-radius: 20px; font-size: 12px; cursor: pointer; border: 1px solid; transition: all 0.15s; }
+  .panel { background: rgba(30,30,60,0.7); border: 1px solid rgba(100,100,200,0.2); border-radius: 12px; }
+  .fav-item { background: rgba(30,30,60,0.8); border: 1px solid rgba(100,100,200,0.2); border-radius: 8px; padding: 8px 12px; font-size: 12px; }
+  .all-spin-btn { background: linear-gradient(135deg, #7c3aed, #4f46e5); color: white; padding: 10px 28px; border-radius: 10px; font-size: 15px; cursor: pointer; border: none; transition: all 0.2s; font-weight: bold; }
+  .all-spin-btn:hover { transform: scale(1.05); box-shadow: 0 0 20px rgba(124,58,237,0.5); }
+  .all-spin-btn:disabled { opacity: 0.5; transform: none; cursor: not-allowed; }
+  #prompt-display { background: linear-gradient(135deg, rgba(30,20,60,0.9), rgba(20,30,60,0.9)); border: 1px solid rgba(124,58,237,0.4); border-radius: 12px; padding: 16px; min-height: 80px; font-size: 15px; line-height: 1.7; color: #e9d5ff; }
+  .copy-btn { background: #374151; border: 1px solid #4b5563; color: #d1d5db; padding: 6px 14px; border-radius: 6px; font-size: 12px; cursor: pointer; }
+  .copy-btn:hover { background: #4b5563; }
+</style>
+</head>
+<body class="p-4">
+
+<div class="max-w-4xl mx-auto">
+  <h1 class="text-2xl font-bold text-purple-400 mb-1">物語プロンプト ジェネレーター</h1>
+  <p class="text-slate-500 text-sm mb-4">4つのホイールをスピンして独自の物語プロンプトを生成</p>
+
+  <!-- Genre filter -->
+  <div class="panel p-3 mb-4">
+    <div class="text-xs text-slate-400 mb-2">ジャンルフィルター</div>
+    <div class="flex flex-wrap gap-2" id="genre-filters" role="group" aria-label="ジャンル選択">
+    </div>
+  </div>
+
+  <!-- Spin wheels -->
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+    <!-- Wheel 1: Character -->
+    <div class="panel p-3">
+      <div class="text-xs text-indigo-400 font-semibold mb-2 text-center">キャラクター</div>
+      <div class="wheel-container" id="wheel-0">
+        <div class="wheel-highlight"></div>
+        <div class="wheel-inner" id="wheel-inner-0"></div>
+      </div>
+      <button class="spin-btn w-full mt-2" onclick="spinWheel(0)" id="spin-btn-0" aria-label="キャラクターをスピン">↻ スピン</button>
+    </div>
+    <!-- Wheel 2: Setting -->
+    <div class="panel p-3">
+      <div class="text-xs text-emerald-400 font-semibold mb-2 text-center">設定・場所</div>
+      <div class="wheel-container" id="wheel-1">
+        <div class="wheel-highlight"></div>
+        <div class="wheel-inner" id="wheel-inner-1"></div>
+      </div>
+      <button class="spin-btn w-full mt-2" onclick="spinWheel(1)" id="spin-btn-1" aria-label="設定をスピン">↻ スピン</button>
+    </div>
+    <!-- Wheel 3: Conflict -->
+    <div class="panel p-3">
+      <div class="text-xs text-rose-400 font-semibold mb-2 text-center">中心葛藤</div>
+      <div class="wheel-container" id="wheel-2">
+        <div class="wheel-highlight"></div>
+        <div class="wheel-inner" id="wheel-inner-2"></div>
+      </div>
+      <button class="spin-btn w-full mt-2" onclick="spinWheel(2)" id="spin-btn-2" aria-label="葛藤をスピン">↻ スピン</button>
+    </div>
+    <!-- Wheel 4: Theme -->
+    <div class="panel p-3">
+      <div class="text-xs text-amber-400 font-semibold mb-2 text-center">テーマ</div>
+      <div class="wheel-container" id="wheel-3">
+        <div class="wheel-highlight"></div>
+        <div class="wheel-inner" id="wheel-inner-3"></div>
+      </div>
+      <button class="spin-btn w-full mt-2" onclick="spinWheel(3)" id="spin-btn-3" aria-label="テーマをスピン">↻ スピン</button>
+    </div>
+  </div>
+
+  <!-- All spin + prompt -->
+  <div class="flex flex-col items-center gap-4 mb-4">
+    <button class="all-spin-btn" onclick="spinAll()" id="all-spin-btn" aria-label="全てのホイールをスピン">✦ 全スピン ✦</button>
+    <div id="prompt-display" class="w-full text-center italic text-slate-500">スピンボタンを押してプロンプトを生成...</div>
+    <div class="flex gap-2">
+      <button class="copy-btn" onclick="copyPrompt()" aria-label="プロンプトをコピー">📋 コピー</button>
+      <button class="copy-btn" onclick="saveFavorite()" aria-label="お気に入りに保存">★ お気に入り保存</button>
+    </div>
+  </div>
+
+  <!-- Favorites -->
+  <div class="panel p-4">
+    <div class="flex items-center justify-between mb-2">
+      <div class="text-xs text-slate-400 font-semibold">お気に入り（最大20件）</div>
+      <button class="copy-btn text-xs" onclick="clearFavorites()" aria-label="お気に入りをクリア">クリア</button>
+    </div>
+    <div id="favorites-list" class="flex flex-col gap-2 max-h-64 overflow-y-auto"></div>
+  </div>
+</div>
+
+<div id="toast" style="position:fixed;bottom:20px;right:20px;background:#1e293b;border:1px solid #334155;padding:8px 16px;border-radius:8px;font-size:13px;display:none;z-index:999"></div>
+
+<script>
+// ─── Data ─────────────────────────────────────────────────────────
+const GENRES = ['全て', 'SF', 'ファンタジー', 'ミステリー', '恋愛', 'ホラー', '現代'];
+
+const WHEEL_DATA = [
+  // Characters (40 items)
+  {
+    label: 'キャラクター',
+    color: 'text-indigo-300',
+    items: {
+      '全て': [
+        '孤独な魔法使い', '未来の宇宙飛行士', '記憶を失った探偵', '最後の竜騎士',
+        '時間を止められる少女', '仮面の革命家', '故郷を追われた料理人', '神に捨てられた預言者',
+        '二重人格の暗殺者', '地下世界の案内人', '亡命した王女', '機械の体を持つ医師',
+        '死者と話せる老婆', '世界中の夢を見る少年', '言葉が魔法になる詩人',
+        '影を操る盗賊', '未来から来た歴史家', '感情を持たない人工知能', '廃墟に住む芸術家',
+        '嘘をつけない外交官', '呪われた地図を持つ探検家', '時計職人の見習い',
+        '禁じられた本の守護者', '翼を持つ傭兵', '海の底から来た難民',
+        '夜だけ姿を現す王', '毒を無効化できる薬師', '消えた村の生き残り',
+        '二つの世界の狭間に生きる者', '自分の死を見た占い師', '永遠に眠れない夢魔',
+        '星の言語を解読する学者', '廃墟の街の最後の市民', '失われた武術の継承者',
+        '他人の痛みを感じる治癒士', '記憶を食べる悪魔', '歌で世界を変える吟遊詩人',
+        '鏡の世界から逃げてきた双子', '見えない存在を愛した画家', '最終戦争の生き証人',
+      ],
+      'SF': ['未来の宇宙飛行士', '感情を持たない人工知能', '時間を止められる少女', '未来から来た歴史家', '機械の体を持つ医師'],
+      'ファンタジー': ['孤独な魔法使い', '最後の竜騎士', '神に捨てられた預言者', '翼を持つ傭兵', '禁じられた本の守護者'],
+      'ミステリー': ['記憶を失った探偵', '二重人格の暗殺者', '嘘をつけない外交官', '呪われた地図を持つ探検家', '二つの世界の狭間に生きる者'],
+      '恋愛': ['見えない存在を愛した画家', '鏡の世界から逃げてきた双子', '二重人格の暗殺者', '仮面の革命家', '時計職人の見習い'],
+      'ホラー': ['死者と話せる老婆', '記憶を食べる悪魔', '永遠に眠れない夢魔', '消えた村の生き残り', '毒を無効化できる薬師'],
+      '現代': ['故郷を追われた料理人', '廃墟に住む芸術家', '嘘をつけない外交官', '失われた武術の継承者', '他人の痛みを感じる治癒士'],
+    }
+  },
+  // Settings (40 items)
+  {
+    label: '設定・場所',
+    color: 'text-emerald-300',
+    items: {
+      '全て': [
+        '水没した都市', '時間が止まった市場', '記憶の図書館', '逆さの山岳都市',
+        '二つの太陽が昇る砂漠', '千年眠る森の奥', '死者の声が聞こえる橋',
+        '空に浮かぶ難民船', '霧に包まれた終着駅', '夢と現実が混ざる廃墟',
+        '地下に広がる光の王国', '滅びかけた海底神殿', '人が消えた未来都市',
+        '色のない白黒の世界', '記憶が石に刻まれた洞窟', '動く迷宮の城',
+        '星々が川になって流れる谷', '最後の巨木の上の村', '過去が見える鏡の迷路',
+        '音楽でできた建造物', '時間が逆行する島', '光が届かない地の底',
+        '生きている山', '消えゆく言語の博物館', '二度と同じ地形にならない砂漠',
+        '風の上に作られた都市', '夜が永遠に続く北の地', '神が眠る雲の上の神殿',
+        '全てが透明な氷の都市', '海の向こうの終わりの地', '影だけが残る廃墟',
+        '歌声で地形が変わる大地', '三つの月が見える湿地帯', '空と海の境目',
+        '失われた文明の心臓部', '花が降る谷間の王国', '時計が全て止まった街',
+        '思い出だけが積み重なる丘', '蜃気楼の中の都市', '終わりを待つ星の断崖',
+      ],
+      'SF': ['人が消えた未来都市', '空に浮かぶ難民船', '全てが透明な氷の都市', '時間が逆行する島', '消えゆく言語の博物館'],
+      'ファンタジー': ['千年眠る森の奥', '地下に広がる光の王国', '動く迷宮の城', '神が眠る雲の上の神殿', '花が降る谷間の王国'],
+      'ミステリー': ['霧に包まれた終着駅', '過去が見える鏡の迷路', '時計が全て止まった街', '記憶の図書館', '消えゆく言語の博物館'],
+      '恋愛': ['星々が川になって流れる谷', '花が降る谷間の王国', '思い出だけが積み重なる丘', '音楽でできた建造物', '空と海の境目'],
+      'ホラー': ['死者の声が聞こえる橋', '夢と現実が混ざる廃墟', '影だけが残る廃墟', '色のない白黒の世界', '生きている山'],
+      '現代': ['水没した都市', '霧に包まれた終着駅', '失われた文明の心臓部', '時計が全て止まった街', '二つの太陽が昇る砂漠'],
+    }
+  },
+  // Conflict (40 items)
+  {
+    label: '中心葛藤',
+    color: 'text-rose-300',
+    items: {
+      '全て': [
+        '失われたものを取り戻す旅', '正体を隠し続ける使命', '終わりを遅らせる選択',
+        '愛する者を傷つける力', '忘れるべき記憶と戦う', '二つの忠誠の間で引き裂かれる',
+        '真実を知ることで失う何か', '敵だった者を守る誓い', '世界を救うか、一人を救うか',
+        '自分の運命に抗う決意', '誰も信じられない孤独な戦い', '人間性を保ちながら生き延びる',
+        '死ぬべき定めを拒む選択', '忘れられた歴史を暴く使命', '愛と義務の間の葛藤',
+        '自分の罪と向き合う旅', '時間切れまでに真実を見つける', '変わりゆく自己への恐れ',
+        '守るものと進む道の矛盾', '復讐か許しかの選択', '未来を変えるための過去への帰還',
+        '誰かの犠牲の上に立つ勝利', '心の声と世界のルールの衝突', '消えてしまう前に残す何か',
+        '嘘をついて守る命', '力を持つことの孤独', '信念を曲げなければ生き残れない世界',
+        '愛した者が変わってしまう恐怖', '選ばなかった道への後悔', '自分を信じられない英雄',
+        '正しさと優しさが矛盾する瞬間', '記憶を失っても守り続ける何か', '誰かの夢を生きる重さ',
+        '最後の希望を手放す決断', '裏切りと贖罪の連鎖', '見えない敵との静かな戦い',
+        '逃げ続けることでしか守れない何か', '二重の身分で生きる苦しみ', '愛することを禁じられた者の旅', '自分の弱さが世界を救う逆説',
+      ],
+      'SF': ['未来を変えるための過去への帰還', '人間性を保ちながら生き延びる', '時間切れまでに真実を見つける', '変わりゆく自己への恐れ', '力を持つことの孤独'],
+      'ファンタジー': ['失われたものを取り戻す旅', '自分の運命に抗う決意', '世界を救うか、一人を救うか', '二つの忠誠の間で引き裂かれる', '死ぬべき定めを拒む選択'],
+      'ミステリー': ['正体を隠し続ける使命', '誰も信じられない孤独な戦い', '忘れられた歴史を暴く使命', '嘘をついて守る命', '見えない敵との静かな戦い'],
+      '恋愛': ['愛する者を傷つける力', '愛と義務の間の葛藤', '愛した者が変わってしまう恐怖', '愛することを禁じられた者の旅', '選ばなかった道への後悔'],
+      'ホラー': ['忘れるべき記憶と戦う', '自分の罪と向き合う旅', '消えてしまう前に残す何か', '逃げ続けることでしか守れない何か', '裏切りと贖罪の連鎖'],
+      '現代': ['終わりを遅らせる選択', '守るものと進む道の矛盾', '正しさと優しさが矛盾する瞬間', '誰かの夢を生きる重さ', '信念を曲げなければ生き残れない世界'],
+    }
+  },
+  // Themes (40 items)
+  {
+    label: 'テーマ',
+    color: 'text-amber-300',
+    items: {
+      '全て': [
+        '赦し', '記憶', '変化への恐れ', '自由の代価', 'アイデンティティ',
+        '帰属と孤独', '力と責任', '失われた時間', '愛の限界', '裏切りと信頼',
+        '死の受容', '存在の意味', '自己犠牲の価値', '過去との和解', '成長の痛み',
+        '希望の持続', '感情と理性', '選択の重み', '正義の歪み', '沈黙の力',
+        '繋がりと切断', '忘れることの恩寵', '変われない者の悲劇', '自分を知ること',
+        '光の中の影', '終わりの美しさ', '愛することの脆弱性', '知ることの代償',
+        '無力感と前進', '居場所を見つける旅', '名前と存在', '境界線を越えること',
+        '人間らしさの定義', '残されたものの意味', '静けさの中の嵐', '集団と個の衝突',
+        '時間の不公平さ', '秘密を抱える孤独', '物語の持つ力', '守ることと手放すこと',
+      ],
+      'SF': ['アイデンティティ', '人間らしさの定義', '知ることの代償', '変化への恐れ', '力と責任'],
+      'ファンタジー': ['自由の代価', '運命への反抗', '自己犠牲の価値', '希望の持続', '終わりの美しさ'],
+      'ミステリー': ['裏切りと信頼', '正義の歪み', '沈黙の力', '秘密を抱える孤独', '知ることの代償'],
+      '恋愛': ['愛の限界', '愛することの脆弱性', '帰属と孤独', '繋がりと切断', '守ることと手放すこと'],
+      'ホラー': ['死の受容', '忘れることの恩寵', '変われない者の悲劇', '光の中の影', '残されたものの意味'],
+      '現代': ['成長の痛み', '無力感と前進', '居場所を見つける旅', '集団と個の衝突', '時間の不公平さ'],
+    }
+  }
+];
+
+// ─── State ────────────────────────────────────────────────────────
+let selectedGenre = '全て';
+let currentItems = WHEEL_DATA.map(() => []);
+let currentIndices = [0, 0, 0, 0];
+let spinning = [false, false, false, false];
+let favorites = JSON.parse(localStorage.getItem('story-prompts-fav') || '[]');
+
+// ─── Genre filter ──────────────────────────────────────────────────
+const GENRE_COLORS = {
+  '全て': 'border-slate-500 text-slate-300',
+  'SF': 'border-cyan-500 text-cyan-300',
+  'ファンタジー': 'border-purple-500 text-purple-300',
+  'ミステリー': 'border-amber-500 text-amber-300',
+  '恋愛': 'border-pink-500 text-pink-300',
+  'ホラー': 'border-red-600 text-red-400',
+  '現代': 'border-green-500 text-green-300',
+};
+
+function initGenreFilters() {
+  const container = document.getElementById('genre-filters');
+  GENRES.forEach(g => {
+    const btn = document.createElement('button');
+    const [bCls, tCls] = GENRE_COLORS[g].split(' ');
+    btn.className = `genre-btn ${bCls} ${tCls}` + (g === selectedGenre ? ' font-bold' : ' opacity-60');
+    btn.textContent = g;
+    btn.setAttribute('aria-label', `ジャンル ${g}`);
+    btn.onclick = () => { selectedGenre = g; rebuildWheels(); updateGenreButtons(); };
+    container.appendChild(btn);
+  });
+}
+
+function updateGenreButtons() {
+  const btns = document.getElementById('genre-filters').querySelectorAll('button');
+  GENRES.forEach((g, i) => {
+    btns[i].classList.toggle('font-bold', g === selectedGenre);
+    btns[i].classList.toggle('opacity-60', g !== selectedGenre);
+  });
+}
+
+// ─── Wheel ────────────────────────────────────────────────────────
+function getItemsForWheel(wheelIdx) {
+  const data = WHEEL_DATA[wheelIdx];
+  return data.items[selectedGenre] || data.items['全て'];
+}
+
+function buildWheelItems(wheelIdx) {
+  const items = getItemsForWheel(wheelIdx);
+  currentItems[wheelIdx] = items;
+  // Repeat items to fill wheel smoothly
+  return [...items, ...items, ...items];
+}
+
+function rebuildWheels() {
+  for (let i = 0; i < 4; i++) {
+    const items = buildWheelItems(i);
+    const inner = document.getElementById(`wheel-inner-${i}`);
+    inner.innerHTML = '';
+    items.forEach((item, idx) => {
+      const div = document.createElement('div');
+      div.className = 'wheel-item text-slate-300';
+      div.textContent = item;
+      inner.appendChild(div);
+    });
+    // Position to show first item in center
+    const baseOffset = currentItems[i].length * 40;
+    inner.style.transform = `translateY(${50 - 40 * currentIndices[i] - baseOffset}px)`;
+    highlightCenter(i);
+  }
+}
+
+function highlightCenter(wheelIdx) {
+  const container = document.getElementById(`wheel-${wheelIdx}`);
+  const inner = document.getElementById(`wheel-inner-${wheelIdx}`);
+  const items = inner.querySelectorAll('.wheel-item');
+  const transform = inner.style.transform;
+  const match = transform.match(/translateY\(([^)]+)px\)/);
+  const ty = match ? parseFloat(match[1]) : 0;
+  const centerOffset = 50 - 20; // middle of container minus half item height
+  const selectedItemIdx = Math.round((centerOffset - ty) / 40);
+  items.forEach((el, i) => {
+    el.classList.toggle('selected', i === selectedItemIdx);
+  });
+}
+
+function spinWheel(idx, onComplete) {
+  if (spinning[idx]) return;
+  spinning[idx] = true;
+  document.getElementById(`spin-btn-${idx}`).disabled = true;
+
+  const items = currentItems[idx];
+  const spins = Math.floor(Math.random() * 3 + 2) * items.length + Math.floor(Math.random() * items.length);
+  let current = 0;
+  const duration = 1500 + Math.random() * 1000;
+  const startTime = performance.now();
+  const startIndex = currentIndices[idx];
+  const targetIndex = (startIndex + spins) % items.length;
+
+  function ease(t) { return t < 0.5 ? 2*t*t : -1+(4-2*t)*t; }
+
+  function frame(now) {
+    const elapsed = now - startTime;
+    const progress = Math.min(elapsed / duration, 1);
+    const eased = ease(progress);
+    const currentSpin = startIndex + spins * eased;
+    currentIndices[idx] = Math.floor(currentSpin) % items.length;
+
+    const inner = document.getElementById(`wheel-inner-${idx}`);
+    const baseOffset = items.length * 40;
+    inner.style.transform = `translateY(${50 - 40 * currentSpin - baseOffset}px)`;
+    highlightCenter(idx);
+
+    if (progress < 1) {
+      requestAnimationFrame(frame);
+    } else {
+      currentIndices[idx] = targetIndex;
+      inner.style.transform = `translateY(${50 - 40 * targetIndex - items.length * 40}px)`;
+      highlightCenter(idx);
+      spinning[idx] = false;
+      document.getElementById(`spin-btn-${idx}`).disabled = false;
+      if (onComplete) onComplete();
+      updatePrompt();
+    }
+  }
+  requestAnimationFrame(frame);
+}
+
+function spinAll() {
+  const btn = document.getElementById('all-spin-btn');
+  btn.disabled = true;
+  let completed = 0;
+  const onDone = () => {
+    completed++;
+    if (completed === 4) {
+      btn.disabled = false;
+      updatePrompt();
+    }
+  };
+  for (let i = 0; i < 4; i++) {
+    setTimeout(() => spinWheel(i, onDone), i * 150);
+  }
+}
+
+// ─── Prompt generation ────────────────────────────────────────────
+function updatePrompt() {
+  const chars = currentItems[0];
+  const settings = currentItems[1];
+  const conflicts = currentItems[2];
+  const themes = currentItems[3];
+  if (!chars.length) return;
+
+  const char = chars[currentIndices[0]];
+  const setting = settings[currentIndices[1]];
+  const conflict = conflicts[currentIndices[2]];
+  const theme = themes[currentIndices[3]];
+
+  const prompt = `${char}が${setting}を舞台に、${conflict}という物語。中心テーマは「${theme}」。`;
+  document.getElementById('prompt-display').textContent = prompt;
+  document.getElementById('prompt-display').classList.remove('italic', 'text-slate-500');
+  document.getElementById('prompt-display').classList.add('text-purple-100');
+}
+
+// ─── Actions ──────────────────────────────────────────────────────
+function copyPrompt() {
+  const text = document.getElementById('prompt-display').textContent;
+  if (text.includes('スピンボタン')) return;
+  navigator.clipboard.writeText(text).then(() => showToast('コピーしました'));
+}
+
+function saveFavorite() {
+  const text = document.getElementById('prompt-display').textContent;
+  if (text.includes('スピンボタン')) return;
+  if (favorites.includes(text)) { showToast('既に保存済みです'); return; }
+  if (favorites.length >= 20) favorites.shift();
+  favorites.push(text);
+  localStorage.setItem('story-prompts-fav', JSON.stringify(favorites));
+  renderFavorites();
+  showToast('お気に入りに保存しました');
+}
+
+function clearFavorites() {
+  favorites = [];
+  localStorage.setItem('story-prompts-fav', JSON.stringify(favorites));
+  renderFavorites();
+}
+
+function renderFavorites() {
+  const container = document.getElementById('favorites-list');
+  if (favorites.length === 0) {
+    container.innerHTML = '<div class="text-xs text-slate-600">お気に入りはまだありません</div>';
+    return;
+  }
+  container.innerHTML = favorites.slice().reverse().map((f, i) => `
+    <div class="fav-item flex items-start justify-between gap-2">
+      <span class="text-slate-300 flex-1">${f}</span>
+      <div class="flex gap-1 shrink-0">
+        <button onclick="copyFav(${favorites.length-1-i})" class="copy-btn text-xs py-1 px-2" aria-label="コピー">📋</button>
+        <button onclick="removeFav(${favorites.length-1-i})" class="copy-btn text-xs py-1 px-2 text-red-400" aria-label="削除">✕</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function copyFav(idx) {
+  navigator.clipboard.writeText(favorites[idx]).then(() => showToast('コピーしました'));
+}
+
+function removeFav(idx) {
+  favorites.splice(idx, 1);
+  localStorage.setItem('story-prompts-fav', JSON.stringify(favorites));
+  renderFavorites();
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.display = '';
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.style.display = 'none', 2000);
+}
+
+// ─── Init ─────────────────────────────────────────────────────────
+initGenreFilters();
+rebuildWheels();
+renderFavorites();
+updatePrompt();
+</script>
+</body>
+</html>
